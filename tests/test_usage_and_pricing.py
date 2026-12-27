@@ -1,3 +1,6 @@
+import sys
+from types import SimpleNamespace
+
 import pytest
 
 try:
@@ -10,6 +13,42 @@ except ImportError:
 
 from AIHub.apiclient._usage import _normalize_usage_from_payload
 from AIHub.pricingutils import effective_pricing, estimate_usage_cost
+from AIHub.usage_ledger import append_usage_event
+
+
+@pytest.mark.parametrize(
+	"payload, pricing, counter, expected",
+	[
+		(
+			{"usage": {"input_tokens": 10}, "output": [{"type": "web_search_call"}]},
+			{"prompt": 0.001, "web_search": 0.02},
+			"web_search_requests", 0.03,
+		),
+		(
+			{"usage": {"output_tokens": 10, "output_tokens_details": {"image_tokens": 4}}},
+			{"completion": 0.001, "image_output": 0.003},
+			"output_image_tokens", 0.018,
+		),
+		(
+			{"usage": {"input_tokens": 1, "cache_creation": {"ephemeral_1h_input_tokens": 10}}},
+			{"prompt": 0.001, "input_cache_write": 0.002, "input_cache_write_1h": 0.003},
+			"cache_creation_1h_input_tokens", 0.031,
+		),
+	],
+)
+def test_pricing_counters_survive_history_and_ledger(monkeypatch, payload, pricing, counter, expected):
+	monkeypatch.setitem(sys.modules, "gui", SimpleNamespace())
+	monkeypatch.setitem(sys.modules, "AIHub.recordthread", SimpleNamespace(transcribe_audio_file=None))
+	from AIHub.chatcompletion import CompletionThread
+
+	thread = CompletionThread(None)
+	block = SimpleNamespace()
+	usage = _normalize_usage_from_payload(payload)
+	thread._set_block_usage_from_response(block, SimpleNamespace(usage=usage))
+	thread._apply_pricing_if_missing(block, SimpleNamespace(extraInfo={"pricing": pricing}))
+	assert block.usage["cost"] == pytest.approx(expected)
+	entry = append_usage_event([], usage=block.usage, model="test")
+	assert entry["usage"][counter] == usage[counter]
 
 
 def test_gemini_thinking_tokens_are_billed_as_output():
