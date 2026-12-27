@@ -19,6 +19,7 @@ CONVERSATION_JSON_VERSION = 2
 
 USAGE_KIND_COMPLETION = "completion"
 USAGE_KIND_ABORTED = "aborted"
+_PRICING_COUNTERS = ("cache_creation_1h_input_tokens", "output_image_tokens", "web_search_requests")
 
 
 def _to_int(value) -> int:
@@ -58,6 +59,7 @@ def has_usage_signal(usage: Any) -> bool:
 		"cache_creation_input_tokens",
 		"input_audio_tokens",
 		"output_audio_tokens",
+		*_PRICING_COUNTERS,
 	):
 		if _to_int(usage.get(key)):
 			return True
@@ -80,6 +82,10 @@ def normalize_persisted_usage(usage: Any) -> dict:
 		"input_audio_tokens": _to_int(usage.get("input_audio_tokens")),
 		"output_audio_tokens": _to_int(usage.get("output_audio_tokens")),
 	}
+	for key in _PRICING_COUNTERS:
+		value = _to_int(usage.get(key))
+		if value:
+			normalized[key] = value
 	if normalized["total_tokens"] <= 0:
 		in_tok = normalized["input_tokens"]
 		out_tok = normalized["output_tokens"]

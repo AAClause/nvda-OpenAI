@@ -165,37 +165,9 @@ class CompletionThread(threading.Thread):
 
 	def _usage_for_block(self, usage):
 		"""Normalize usage dict into the persisted HistoryBlock usage shape."""
-		if not isinstance(usage, dict) or not usage:
-			return None
-		def _to_int(value):
-			try:
-				return int(value or 0)
-			except (TypeError, ValueError):
-				return 0
-		usage = _normalize_usage(usage) or usage
-		normalized = {
-			"input_tokens": _to_int(usage.get("input_tokens")) or _to_int(usage.get("prompt_tokens")),
-			"output_tokens": _to_int(usage.get("output_tokens")) or _to_int(usage.get("completion_tokens")),
-			"total_tokens": _to_int(usage.get("total_tokens")),
-			"prompt_tokens": _to_int(usage.get("prompt_tokens")),
-			"completion_tokens": _to_int(usage.get("completion_tokens")),
-			"reasoning_tokens": _to_int(usage.get("reasoning_tokens")),
-			"cached_input_tokens": _to_int(usage.get("cached_input_tokens")),
-			"cache_creation_input_tokens": _to_int(usage.get("cache_creation_input_tokens")),
-			"input_audio_tokens": _to_int(usage.get("input_audio_tokens")),
-			"output_audio_tokens": _to_int(usage.get("output_audio_tokens")),
-		}
-		if "cost" in usage:
-			try:
-				normalized["cost"] = float(usage.get("cost"))
-			except (TypeError, ValueError):
-				pass
-		if normalized.get("total_tokens", 0) <= 0:
-			in_tok = normalized.get("input_tokens", 0) or normalized.get("prompt_tokens", 0)
-			out_tok = normalized.get("output_tokens", 0) or normalized.get("completion_tokens", 0)
-			if in_tok or out_tok:
-				normalized["total_tokens"] = int(in_tok) + int(out_tok)
-		return normalized
+		from .usage_ledger import normalize_persisted_usage
+
+		return normalize_persisted_usage(_normalize_usage(usage) or usage) or None
 
 	def _log_usage_debug(self, debug, source, raw_usage, normalized_usage):
 		"""Debug-only snapshot of raw and normalized usage payloads."""

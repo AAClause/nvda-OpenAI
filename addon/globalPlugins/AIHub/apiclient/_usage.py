@@ -88,6 +88,9 @@ def _has_any_usage_signal(raw_usage: Any) -> bool:
 		"cache_tokens_details",
 		"input_audio_tokens",
 		"output_audio_tokens",
+		"output_image_tokens",
+		"cache_creation_1h_input_tokens",
+		"web_search_requests",
 		"input_token_count",
 		"output_token_count",
 		"total_token_count",
@@ -171,9 +174,12 @@ def _normalize_usage(usage: Any) -> dict:
 		or _to_int(usage.get("cache_write_tokens"))
 	)
 
-	cache_creation_1h_input_tokens = _to_int(cache_creation.get("ephemeral_1h_input_tokens"))
+	cache_creation_1h_input_tokens = _to_int(cache_creation.get("ephemeral_1h_input_tokens")) or _to_int(
+		usage.get("cache_creation_1h_input_tokens")
+	)
 	output_image_tokens = (
-		_to_int(completion_tokens_details.get("image_tokens"))
+		_to_int(usage.get("output_image_tokens"))
+		or _to_int(completion_tokens_details.get("image_tokens"))
 		or _to_int(output_tokens_details.get("image_tokens"))
 		or _sum_modality_token_counts(
 			[
